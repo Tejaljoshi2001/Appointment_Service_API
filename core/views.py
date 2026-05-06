@@ -43,24 +43,24 @@ class RegisterOrganizationView(APIView):
 
 
 class ProviderCreateView(APIView):
-    permission_classes = [HasAPIKey] # Protect this endpoint
+    permission_classes = [HasAPIKey]  # Protect this endpoint
 
     def post(self, request):
         name = request.data.get("name")
         if not name:
-             return Response({"error": "Provider name is required"}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({"error": "Provider name is required"}, status=status.HTTP_400_BAD_REQUEST)
 
         provider = ServiceProvider.objects.create(
             name=name,
-            # Safely use the organization attached via our permission class
-            organization=request.organization 
+
+            organization=request.organization
         )
 
         return Response({"provider_id": provider.id}, status=status.HTTP_201_CREATED)
 
 
 class AvailableSlotsView(APIView):
-    permission_classes = [HasAPIKey] 
+    permission_classes = [HasAPIKey]
 
     def get(self, request):
         provider_id = request.GET.get("provider_id")
@@ -94,7 +94,8 @@ class BookAppointmentView(APIView):
         with transaction.atomic():
             # Lock the row using select_for_update() to prevent race conditions
             # Use get_object_or_404 to handle invalid IDs gracefully
-            slot = get_object_or_404(AvailabilitySlot.objects.select_for_update(), id=slot_id)
+            slot = get_object_or_404(
+                AvailabilitySlot.objects.select_for_update(), id=slot_id)
 
             if slot.is_booked:
                 return Response({"error": "This slot has already been booked."}, status=status.HTTP_409_CONFLICT)
@@ -117,7 +118,7 @@ class AppointmentListView(APIView):
     def get(self, request):
         email = request.GET.get("customer_email")
         if not email:
-             return Response({"error": "customer_email is required"}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({"error": "customer_email is required"}, status=status.HTTP_400_BAD_REQUEST)
 
         appointments = Appointment.objects.filter(customer_email=email)
 
@@ -128,23 +129,25 @@ class AppointmentListView(APIView):
         } for appt in appointments]
 
         return Response({"appointments": data}, status=status.HTTP_200_OK)
-        
+
+
 class GenerateSlotsView(APIView):
     permission_classes = [HasAPIKey]
 
     def post(self, request):
         provider_id = request.data.get('provider_id')
         date_str = request.data.get('date')  # YYYY-MM-DD
-        start_time_str = request.data.get('start_time') # HH:MM
+        start_time_str = request.data.get('start_time')  # HH:MM
         end_time_str = request.data.get('end_time')     # HH:MM
 
         try:
-            provider = ServiceProvider.objects.get(id=provider_id, organization=request.organization)
-            
+            provider = ServiceProvider.objects.get(
+                id=provider_id, organization=request.organization)
+
             # Convert strings to datetime objects for math
             current_time = datetime.strptime(start_time_str, '%H:%M')
             end_time = datetime.strptime(end_time_str, '%H:%M')
-            
+
             slots_created = 0
             while current_time < end_time:
                 # Create the slot if it doesn't already exist to prevent duplicates
@@ -154,7 +157,7 @@ class GenerateSlotsView(APIView):
                     time=current_time.time(),
                     defaults={'is_booked': False}
                 )
-                
+
                 # Move forward by 30 minutes
                 current_time += timedelta(minutes=30)
                 slots_created += 1
